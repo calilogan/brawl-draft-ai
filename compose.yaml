@@ -1,0 +1,54 @@
+name: brawldraftai
+x-app: &app
+  image: brawldraftai:phase5
+  build: .
+  restart: unless-stopped
+  env_file: .env.production
+  environment:
+    BRAWLDRAFT_TRUST_PROXY: "1"
+    NODE_ENV: production
+  volumes:
+    - private-data:/app/.data
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+services:
+  web:
+    <<: *app
+    expose: ["3000"]
+    mem_limit: 1536m
+    cpus: 1.5
+  maintenance:
+    <<: *app
+    command: ["npm", "run", "ops:watch"]
+    healthcheck: { disable: true }
+    mem_limit: 512m
+    cpus: 0.5
+  evidence:
+    <<: *app
+    profiles: ["evidence"]
+    command: ["npm", "run", "data:watch"]
+    healthcheck: { disable: true }
+    mem_limit: 1024m
+    cpus: 0.5
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file: .env.production
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web: { condition: service_healthy }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  private-data:
+  caddy-data:
+  caddy-config:

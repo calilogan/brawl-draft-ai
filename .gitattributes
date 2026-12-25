@@ -1,0 +1,5 @@
+# Preserve the frozen evaluation checksum across Windows/Linux checkouts.
+tests/fixtures/friendly-chat-corpus.json -text
+*.sh text eol=lf
+*.service text eol=lf
+Dockerfile text eol=lf

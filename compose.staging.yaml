@@ -1,0 +1,90 @@
+# Standalone private staging stack. Never combine with the public-port compose.yaml.
+name: brawldraftai-staging
+x-app: &app
+  image: ${STAGING_IMAGE:-brawldraftai:phase51}
+  build: .
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 60s
+  env_file: .data/staging/server.env
+  environment:
+    NODE_ENV: production
+    BRAWLDRAFT_PUBLIC_ORIGIN: https://localhost:3443
+    BRAWLDRAFT_TRUST_PROXY: "1"
+  volumes:
+    - staging-data:/app/.data
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+services:
+  web:
+    <<: *app
+    expose: ["3000"]
+    mem_limit: 1536m
+    cpus: 1.25
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=1024
+      BRAWLDRAFT_PUBLIC_ORIGIN: https://localhost:3443
+      BRAWLDRAFT_TRUST_PROXY: "1"
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 4
+  maintenance:
+    <<: *app
+    command: [node, --import, tsx, scripts/operations-worker.ts]
+    mem_limit: 512m
+    cpus: 0.25
+    healthcheck:
+      test: [CMD, node, --import, tsx, scripts/worker-health.ts]
+      interval: 60s
+      timeout: 5s
+      start_period: 90s
+  proxy:
+    image: ${STAGING_PROXY_IMAGE:-brawldraftai-proxy:phase51}
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.proxy
+    restart: unless-stopped
+    ports: ["127.0.0.1:3443:3443"]
+    mem_limit: 256m
+    cpus: 0.25
+    environment:
+      STAGING_BIND: 0.0.0.0
+      STAGING_UPSTREAM: web:3000
+      STAGING_AUTH_FILE: /run/testers.users
+    volumes:
+      - ./deploy/Caddyfile.staging:/etc/caddy/Caddyfile:ro
+      - ./.data/staging/testers.users:/run/testers.users:ro
+      - staging-caddy:/data
+      - staging-caddy-config:/config
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    depends_on:
+      web: { condition: service_healthy }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  # Optional collectors stay disabled until token, seed consent and resource tests exist.
+  evidence:
+    <<: *app
+    profiles: [evidence]
+    command: [node, --import, tsx, scripts/evidence-worker.ts]
+    mem_limit: 512m
+    cpus: 0.25
+    healthcheck: { disable: true }
+volumes:
+  staging-data:
+  staging-caddy:
+  staging-caddy-config:

@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+.env*
+!.env.example
+*.tsbuildinfo
+*.log
+.data/
+src/data/*.tmp
+.venv/
+__pycache__/
+*.pyc
+catboost_info/
+data/expanded/*.jsonl

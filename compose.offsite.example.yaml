@@ -1,0 +1,11 @@
+# Operator-only overlay, not automatically loaded. Supply files locally; no network copy here.
+# Use ONLY after an approved off-host destination and independently verified SSH fingerprint exist.
+services:
+  maintenance:
+    volumes:
+      - ./.data/staging/offsite/upload-key:/run/offsite/upload-key:ro
+      - ./.data/staging/offsite/known_hosts:/run/offsite/known_hosts:ro
+    environment:
+      BRAWLDRAFT_OFFSITE_IDENTITY: /run/offsite/upload-key
+      BRAWLDRAFT_OFFSITE_KNOWN_HOSTS: /run/offsite/known_hosts
+# Decryption identity must never be mounted here or in web.
